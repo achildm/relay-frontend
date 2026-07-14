@@ -1,0 +1,145 @@
+.media {
+  &__table {
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  thead th {
+    text-align: left;
+    padding: 11px 14px;
+    color: var(--faint);
+    font-weight: 600;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--line);
+
+    &.ta-right {
+      text-align: right;
+    }
+  }
+
+  tbody {
+    td {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--line-soft);
+      vertical-align: middle;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    tr:hover {
+      background: var(--surface-2);
+    }
+  }
+}
+
+.cell-title {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+
+  .thumb {
+    width: 44px;
+    height: 30px;
+    border-radius: 6px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+
+    svg {
+      width: 16px;
+      height: 16px;
+      color: var(--muted);
+    }
+  }
+
+  b {
+    font-weight: 600;
+  }
+
+  small {
+    display: block;
+    color: var(--faint);
+    font-family: var(--font-mono);
+    font-size: 11px;
+  }
+}
+
+.rowacts {
+  display: flex;
+  gap: 4px;
+  justify-content: flex-end;
+
+  .act {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--faint);
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    transition: color 0.2s, background 0.2s;
+
+    svg {
+      width: 15px;
+      height: 15px;
+    }
+
+    &:hover {
+      background: var(--surface-2);
+      color: var(--text);
+    }
+
+    &--danger:hover {
+      color: var(--bad);
+    }
+  }
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 14px;
+  justify-content: flex-end;
+  color: var(--muted);
+  font-size: 12px;
+
+  &__pg {
+    min-width: 30px;
+    height: 30px;
+    padding: 0 8px;
+    border-radius: 7px;
+    border: 1px solid var(--line);
+    display: grid;
+    place-items: center;
+    font-family: var(--font-mono);
+    cursor: pointer;
+    background: var(--surface);
+    color: var(--muted);
+
+    &.is-active {
+      background: var(--brand);
+      color: #fff;
+      border-color: var(--brand);
+      font-weight: 700;
+    }
+  }
+}

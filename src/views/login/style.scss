@@ -1,0 +1,119 @@
+.login {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  position: relative;
+  overflow: hidden;
+  background-color: #fbfcfe;
+  // 分片网格质感（品牌签名）+ 品牌色氛围光，18px 小图平铺
+  background-image:
+    linear-gradient(rgba(148, 163, 184, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.07) 1px, transparent 1px),
+    radial-gradient(700px 400px at 78% 20%, rgba(13, 148, 136, 0.12), transparent 60%),
+    radial-gradient(600px 400px at 15% 90%, rgba(37, 99, 235, 0.1), transparent 60%);
+  background-size: 18px 18px, 18px 18px, auto, auto;
+
+  &__card {
+    width: 380px;
+    max-width: 90%;
+    background: rgba(255, 255, 255, 0.92);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 32px;
+    box-shadow: var(--shadow);
+  }
+
+  &__brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--font-mono);
+    font-weight: 600;
+    font-size: 20px;
+
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--brand);
+      box-shadow: 0 0 0 4px var(--brand-ghost);
+    }
+  }
+
+  h3 {
+    margin: 20px 0 4px;
+    font-size: 20px;
+  }
+
+  &__sub {
+    color: var(--muted);
+    font-size: 13px;
+    margin: 0 0 24px;
+  }
+
+  &__form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+
+    .input {
+      width: 100%;
+
+      input {
+        border: none;
+        outline: none;
+        background: transparent;
+        color: var(--text);
+        font-size: 13px;
+        font-family: inherit;
+        width: 100%;
+
+        &::placeholder {
+          color: var(--faint);
+        }
+      }
+    }
+
+    .btn--primary {
+      justify-content: center;
+      padding: 11px;
+      margin-top: 6px;
+    }
+  }
+
+  &__hint {
+    margin-top: 18px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    font-size: 12px;
+    color: var(--muted);
+
+    b {
+      color: var(--text);
+    }
+
+    code {
+      font-family: var(--font-mono);
+      color: var(--brand);
+      background: var(--brand-ghost);
+      padding: 1px 6px;
+      border-radius: 5px;
+    }
+  }
+}
+
+// 暗色下登录页底色跟随主题
+[data-theme='dark'] .login {
+  background:
+    repeating-linear-gradient(0deg, transparent 0 17px, rgba(148, 163, 184, 0.05) 17px 18px),
+    repeating-linear-gradient(90deg, transparent 0 17px, rgba(148, 163, 184, 0.05) 17px 18px),
+    radial-gradient(700px 400px at 78% 20%, rgba(45, 212, 191, 0.12), transparent 60%),
+    radial-gradient(600px 400px at 15% 90%, rgba(96, 165, 250, 0.1), transparent 60%),
+    var(--bg-deep);
+
+  &__card {
+    background: rgba(22, 31, 46, 0.82);
+  }
+}

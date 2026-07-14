@@ -1,0 +1,20 @@
+.app-layout {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  min-height: 100vh;
+
+  // TODO(P0 自行实现)：侧边栏折叠态 —— 切到 64px 图标态
+
+  &__main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    background: var(--bg);
+  }
+
+  &__content {
+    flex: 1;
+    padding: 22px 24px;
+    overflow: auto;
+  }
+}
