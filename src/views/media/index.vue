@@ -32,21 +32,25 @@
                 </div>
               </div>
             </td>
-            <td><span class="tag">视频</span></td>
-            <td><StatusChip type="ok">已上架</StatusChip></td>
+            <td><span class="tag">{{ item.category?.name ?? '—' }}</span></td>
+            <td>
+              <StatusChip :type="statusMeta[item.status]?.type ?? 'brand'">
+                {{ statusMeta[item.status]?.label ?? item.status }}
+              </StatusChip>
+            </td>
             <td class="mono">{{ computed(() => Number(item.fileSize / 1014 / 1024).toFixed(1)) }} MB</td>
             <td class="mono">04:12</td>
             <td>admin</td>
             <td class="mono">07-11</td>
             <td>
               <div class="rowacts">
-                <RouterLink to="/media/12" class="act" title="查看">
+                <RouterLink v-permission="'media:read'" to="/media/12" class="act" title="查看">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z" />
                     <circle cx="12" cy="12" r="3" />
                   </svg>
                 </RouterLink>
-                <button class="act" type="button" title="编辑">
+                <button v-permission="'media:edit'" class="act" type="button" title="编辑" @click="openEdit(item)">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M12 20h9" />
                     <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
@@ -76,14 +80,48 @@
           @current-change="onCurrentChange"
       />
     </div>
+
+    <!-- 编辑媒资弹窗 -->
+    <el-dialog v-model="editVisible" title="编辑媒资" width="480px">
+      <el-form :model="editForm" label-width="72px">
+        <el-form-item label="标题">
+          <el-input v-model="editForm.title" maxlength="200" placeholder="请输入标题" />
+        </el-form-item>
+        <el-form-item label="分类">
+          <el-select v-model="editForm.categoryId" placeholder="选择分类" style="width: 100%">
+            <el-option v-for="c in categoryOptions" :key="c.id" :label="c.name" :value="c.id" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="状态">
+          <el-select v-model="editForm.status" style="width: 100%">
+            <el-option v-for="s in statusOptions" :key="s.value" :label="s.label" :value="s.value" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="标签">
+          <el-select
+            v-model="editForm.tags"
+            multiple
+            filterable
+            allow-create
+            default-first-option
+            placeholder="输入后回车添加"
+            style="width: 100%"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="editVisible = false">取消</el-button>
+        <el-button type="primary" :loading="editSaving" @click="onSave">保存</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import StatusChip from '@/components/StatusChip.vue'
 import MediaSearchBar from './components/MediaSearchBar.vue'
-import {computed, onMounted, ref} from "vue";
-import {getMediaListAPI} from "@/api/media.ts";
+import {computed, onMounted, reactive, ref} from "vue";
+import {getMediaListAPI, updateMediaAPI, type MediaStatus} from "@/api/media.ts";
 import {ElMessage} from "element-plus";
 
 export interface MediaInfo {
@@ -132,6 +170,77 @@ const loadData = async (page = 1, pageSize = 10) => {
 
 const onCurrentChange = () => {
   loadData(page.value, pageSize.value)
+}
+
+// 状态展示映射：StatusChip 颜色 + 中文标签（改完状态后列表据此刷新显示）
+const statusMeta: Record<string, { type: 'ok' | 'info' | 'warn'; label: string }> = {
+  published: { type: 'ok', label: '已上架' },
+  draft: { type: 'info', label: '草稿' },
+  offline: { type: 'warn', label: '已下架' },
+}
+
+// ---- 编辑媒资 ----
+// 分类固定 4 类（与后端 seed 一致）；有分类接口后可改为动态拉取
+const categoryOptions = [
+  { id: 1, name: '视频' },
+  { id: 2, name: '音频' },
+  { id: 3, name: '图片' },
+  { id: 4, name: '文档' },
+]
+const statusOptions = [
+  { value: 'draft', label: '草稿' },
+  { value: 'published', label: '已上架' },
+  { value: 'offline', label: '已下架' },
+]
+
+const editVisible = ref(false)
+const editSaving = ref(false)
+const editForm = reactive<{
+  id: number
+  title: string
+  categoryId?: number
+  status: MediaStatus
+  tags: string[]
+}>({
+  id: 0,
+  title: '',
+  categoryId: undefined,
+  status: 'draft',
+  tags: [],
+})
+
+// 打开弹窗并回填当前行数据
+const openEdit = (item: MediaInfo) => {
+  editForm.id = item.id
+  editForm.title = item.title
+  editForm.categoryId = item.category?.id
+  editForm.status = item.status as MediaStatus
+  editForm.tags = [...(item.tags ?? [])]
+  editVisible.value = true
+}
+
+const onSave = async () => {
+  if (!editForm.title.trim()) {
+    ElMessage.warning('标题不能为空')
+    return
+  }
+  editSaving.value = true
+  try {
+    await updateMediaAPI(editForm.id, {
+      title: editForm.title.trim(),
+      categoryId: editForm.categoryId,
+      status: editForm.status,
+      tags: editForm.tags,
+    })
+    ElMessage.success('修改成功')
+    editVisible.value = false
+    await loadData(page.value, pageSize.value)
+  } catch (e) {
+    console.error('媒资修改失败', e)
+    ElMessage.error('媒资修改失败')
+  } finally {
+    editSaving.value = false
+  }
 }
 
 </script>

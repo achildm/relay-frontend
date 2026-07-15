@@ -1,7 +1,7 @@
 import {request} from "@/utils/request.ts";
 
 // 用户登录
-export function loginAPI(username: string, password: string) {
+export function loginAPI(username: string | undefined, password: string | undefined) {
   return request({
     method: 'POST',
     url: '/auth/login',

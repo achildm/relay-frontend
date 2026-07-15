@@ -15,3 +15,20 @@ export function getMediaListAPI(page: number, pageSize: number, keyword?: string
     }
   })
 }
+
+// 修改媒资：字段全部可选，传哪个改哪个（改 status 即上下架）
+export interface UpdateMediaPayload {
+  title?: string
+  categoryId?: number
+  tags?: string[]
+  description?: string
+  status?: MediaStatus
+}
+
+export function updateMediaAPI(id: number, payload: UpdateMediaPayload) {
+  return request({
+    method: 'PATCH',
+    url: `/media/${id}`,
+    data: payload
+  })
+}

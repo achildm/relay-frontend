@@ -11,7 +11,8 @@ export interface UserInfo {
     role?: string
     avatar?: string
     status?: string
-    createAt?: string
+    createAt?: string,
+    permissions?: string[]
   }
 }
 
@@ -34,10 +35,15 @@ export const useUserStore = defineStore(
       userInfo.value = emptyUserInfo()
     }
 
+    const hasPermission = (permission: string): boolean => {
+      return userInfo.value.user.permissions?.includes(permission) ?? false
+    }
+
     return {
       userInfo,
       setUserInfo,
-      clearInfo
+      clearInfo,
+      hasPermission
     }
   },
   {

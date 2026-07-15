@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import {useUserStore} from "@/store/useUserStore.ts";
 
 // 静态路由骨架：仅用于预览各静态页面。
 // TODO(P2 自行实现)：登录态守卫、按角色动态注入路由(RBAC)、页面标题等
@@ -38,11 +39,30 @@ const router = createRouter({
           path: 'upload',
           name: 'upload',
           component: () => import('@/views/upload/index.vue'),
-          meta: { title: '上传中心' },
+          meta: { title: '上传中心', permission: 'upload:access' },
         },
       ],
     },
   ],
+})
+
+router.beforeEach((to) => {
+  const store = useUserStore()
+  const logged = !!store.userInfo.accessToken
+
+  if (!logged && to.path !== '/login') {
+    return '/login'
+  }
+
+  if (logged && to.path === 'login') {
+    return '/'
+  }
+
+  if (to.meta.permission && !store.hasPermission(to.meta.permission as string)) {
+    return '/'
+  }
+
+  return true
 })
 
 export default router

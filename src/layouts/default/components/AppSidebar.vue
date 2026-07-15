@@ -1,3 +1,35 @@
+<script setup lang="ts">
+  import {useUserStore} from "@/store/useUserStore.ts";
+  import {computed} from "vue";
+
+  const store = useUserStore()
+
+  const allMenu = [
+    {
+      title: '数据看板',
+      // pic:
+      path: '/dashboard',
+      permission: ''
+    },
+    {
+      title: '媒资管理',
+      // pic:
+      path: '/media',
+      permission: ''
+    },
+    {
+      title: '上传中心',
+      // pic:
+      path: '/upload',
+      permission: 'upload:access'
+    },
+  ]
+
+  const menu = computed(() => {
+    return allMenu.filter(m => !m.permission || store.hasPermission(m.permission))
+  })
+</script>
+
 <template>
   <aside class="sidebar">
     <div class="sidebar__brand">
@@ -7,32 +39,14 @@
 
     <!-- TODO(P2 自行实现)：按角色(RBAC)动态渲染菜单，viewer 不显示上传中心 -->
     <nav class="sidebar__nav">
-      <RouterLink to="/dashboard" class="navitem">
+      <RouterLink v-for="item in menu" :to="item.path" class="navitem">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <rect x="3" y="3" width="7" height="9" rx="1" />
           <rect x="14" y="3" width="7" height="5" rx="1" />
           <rect x="14" y="12" width="7" height="9" rx="1" />
           <rect x="3" y="16" width="7" height="5" rx="1" />
         </svg>
-        <span>数据看板</span>
-      </RouterLink>
-
-      <RouterLink to="/media" class="navitem">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <rect x="2" y="4" width="20" height="16" rx="2" />
-          <path d="M10 8l5 4-5 4V8z" />
-        </svg>
-        <span>媒资管理</span>
-      </RouterLink>
-
-      <RouterLink to="/upload" class="navitem">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" />
-          <path d="M12 15V3" />
-          <path d="M8 7l4-4 4 4" />
-        </svg>
-        <span>上传中心</span>
-        <span class="star">★</span>
+        <span>{{ item.title }}</span>
       </RouterLink>
     </nav>
 
