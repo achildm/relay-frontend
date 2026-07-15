@@ -10,4 +10,9 @@ vue+pinia+Element-Plus+scss+typescript
   + 后端层面实现：
     * authentication：即token校验，包含无感刷新的流程
     * authorization：解析用户token->得到登录用户role->查询数据库得到该role对应的permission->授权至成功请求、没有则无法请求
-- token无感刷新
+- token无感刷新：使用accessToken（at）和refreshToken（rt）实现无感刷新
+  + 主要功能：优化用户体验，防止用户频繁跳转至登录页重新登录，提升用户信息安全，at暴露面大，rt暴露面小，at暴露之后hacker使用时间短
+  + 主要思路：用户每次发送请求时，加上用户当前at，at校验成功则直接请求成功，在响应拦截器中拦截401状态码（意为token过期），拦截之后使用用户的rt发送refresh请求重新获得用户的at与rt，重新校验获得的at，通过即放行，没通过则不再重试（使用declare module为InternalAxiosRequestConfig，即请求的config属性添加_retry属性，初始值为false，重试时改为true）
+  + 优化点：
+    * at不存在localStorage中，仅通过内存存储，随着请求发送至后端
+    * rt应该存在于cookie中，并设立HttpOnly，杜绝XSS攻击（防止js注入通过localStorage.getItem获取rt），而https密文传输将cookie设立为密文，使得hacker无法通过抓包直接获取rt，提升用户数据安全性
