@@ -1,7 +1,6 @@
 import axios from "axios";
 import {useUserStore} from "@/store/useUserStore.ts";
 import {refreshAPI} from "@/api/login.ts";
-import {request} from "@/utils/request.ts";
 import router from "@/router";
 
 declare module 'axios' {
