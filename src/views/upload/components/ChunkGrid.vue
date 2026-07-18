@@ -1,11 +1,11 @@
 <template>
   <div class="chunkgrid">
     <div class="chunkgrid__head">
-      <span class="mono">分片进度 · 158 / 254 已传 · 4 并发中 · 2 重试</span>
+      <span class="mono">分片进度 · {{ props.uploadeds?.length }} / {{ cells.length }} 已传 · {{ props.uploadings?.length }} 并发中 · {{ props.uploadFails?.length }} 重试</span>
     </div>
 
     <div class="chunkgrid__cells">
-      <i v-for="(state, i) in cells" :key="i" :class="state" />
+      <i v-for="(item, i) in cells" :key="i" :class="item.stat" />
     </div>
 
     <div class="chunkgrid__legend">
@@ -18,14 +18,28 @@
 </template>
 
 <script setup lang="ts">
-// 静态演示数据：0..157 已传、158..161 传输中、149/155 失败重试，其余排队
+import type {ChunkStat} from "@/views/upload/interfaces/chunk.ts";
+import {CHUNKUNUPLOAD} from "@/views/upload/enums/chunkUploadStats.ts";
+import {computed} from "vue";
+
+const props = defineProps(['chunkStats', 'uploadeds', 'unuploads', 'uploadFails', 'uploadings'])
+
+const statMapping: Record<string, string> = {
+  '已上传': 'done',
+  '上传失败': 'fail',
+  '正在上传': 'live',
+  '未上传': ''
+}
+
 // TODO(P5 自行实现)：由真实上传任务的分片状态驱动
-const cells = Array.from({ length: 254 }, (_, i) => {
-  if (i === 149 || i === 155) return 'fail'
-  if (i >= 158 && i <= 161) return 'live'
-  if (i < 158) return 'done'
-  return ''
+const cells = computed<ChunkStat[]>(() => {
+  const stats = props.chunkStats ?? []
+  return stats.map((item: ChunkStat) => ({
+    chunkIndex: item.chunkIndex,
+    stat: statMapping[item.stat] ?? statMapping[CHUNKUNUPLOAD]
+  }))
 })
+
 </script>
 
 <style lang="scss" scoped>

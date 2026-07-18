@@ -57,7 +57,7 @@
                   </svg>
                 </button>
                 <!-- TODO(P2 自行实现)：v-permission="'media:delete'"，editor/viewer 不渲染 -->
-                <button class="act act--danger" type="button" title="删除">
+                <button class="act act--danger" type="button" title="删除" @click="onDelete(item)">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path
                       d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M6 6l1 14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-14"
@@ -121,8 +121,8 @@
 import StatusChip from '@/components/StatusChip.vue'
 import MediaSearchBar from './components/MediaSearchBar.vue'
 import {computed, onMounted, reactive, ref} from "vue";
-import {getMediaListAPI, updateMediaAPI, type MediaStatus} from "@/api/media.ts";
-import {ElMessage} from "element-plus";
+import {getMediaListAPI, updateMediaAPI, deleteMediaAPI, type MediaStatus} from "@/api/media.ts";
+import {ElMessage, ElMessageBox} from "element-plus";
 
 export interface MediaInfo {
   id: number,
@@ -240,6 +240,33 @@ const onSave = async () => {
     ElMessage.error('媒资修改失败')
   } finally {
     editSaving.value = false
+  }
+}
+
+// ---- 删除媒资 ----
+const onDelete = async (item: MediaInfo) => {
+  // 二次确认；用户点取消会 reject，catch 里直接 return 不往下走
+  try {
+    await ElMessageBox.confirm(
+      `确定删除「${item.title}」吗？删除后不可恢复。`,
+      '删除确认',
+      { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
+    )
+  } catch {
+    return
+  }
+
+  try {
+    await deleteMediaAPI(item.id)
+    ElMessage.success('删除成功')
+    // 若删的是当前页最后一条，回退一页，避免停在空页
+    if (mediaList.value.length === 1 && page.value > 1) {
+      page.value--
+    }
+    await loadData(page.value, pageSize.value)
+  } catch (e) {
+    console.error('媒资删除失败', e)
+    ElMessage.error('媒资删除失败')
   }
 }
 

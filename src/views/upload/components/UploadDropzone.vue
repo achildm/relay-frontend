@@ -3,6 +3,7 @@ import {ref} from "vue";
 
 const fileInputRef = ref<HTMLInputElement | null>(null)
 const isDragging = ref(false)
+const emits = defineEmits(['file'])
 
 const handleDrop = (e) => {
   isDragging.value = false
@@ -11,9 +12,7 @@ const handleDrop = (e) => {
 
   if (!files || files.length === 0) return
 
-  console.log('drop_file:', files)
-
-  const fileList = Array.from(files)
+  emits('file', Array.from(files)[0])
 }
 
 const handleFileChange = (e) => {
@@ -23,7 +22,7 @@ const handleFileChange = (e) => {
 
   console.log('change_file:', files)
 
-  const fileList = Array.from(files)
+  emits('file', Array.from(files)[0])
 }
 
 const triggerFileInput = () => {

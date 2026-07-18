@@ -32,3 +32,25 @@ export function updateMediaAPI(id: number, payload: UpdateMediaPayload) {
     data: payload
   })
 }
+
+// 删除媒资（需 media:delete 权限，仅 admin；只能删自己上传的）
+export function deleteMediaAPI(id: number) {
+  return request({
+    method: 'DELETE',
+    url: `/media/${id}`
+  })
+}
+
+export function createMediaAPI(fileHash: string, fileName: string, fileUrl: string, fileSize: number) {
+  return request({
+    url: '/media',
+    method: 'POST',
+    data: {
+      title: fileName,
+      fileHash,
+      fileName,
+      fileUrl,
+      fileSize
+    }
+  })
+}
