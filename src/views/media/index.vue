@@ -1,6 +1,15 @@
 <template>
   <div class="media">
-    <MediaSearchBar />
+    <MediaSearchBar
+      :keyword="filters.keyword"
+      :category-id="filters.categoryId"
+      :status="filters.status"
+      @update:keyword="filters.keyword = $event"
+      @update:category-id="filters.categoryId = $event"
+      @update:status="filters.status = $event"
+      @search="onSearch"
+      @reset="onReset"
+    />
 
     <div class="media__table">
       <table>
@@ -21,47 +30,37 @@
             <td>
               <div class="cell-title">
                 <span class="thumb">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <rect x="2" y="4" width="20" height="16" rx="2" />
                     <path d="M10 8l5 4-5 4z" />
                   </svg>
                 </span>
                 <div>
                   <b>{{ item.title }}</b>
-<!--                  <small>a1f3…9e</small>-->
                 </div>
               </div>
             </td>
             <td><span class="tag">{{ item.category?.name ?? '—' }}</span></td>
             <td>
-              <StatusChip :type="statusMeta[item.status]?.type ?? 'brand'">
-                {{ statusMeta[item.status]?.label ?? item.status }}
+              <StatusChip :type="statusMeta[normalizedStatus(item.status)].type">
+                {{ statusMeta[normalizedStatus(item.status)].label }}
               </StatusChip>
             </td>
-            <td class="mono">{{ computed(() => Number(item.fileSize / 1014 / 1024).toFixed(1)) }} MB</td>
-            <td class="mono">04:12</td>
-            <td>admin</td>
-            <td class="mono">07-11</td>
+            <td class="mono">{{ formatFileSize(item.fileSize) }}</td>
+            <td class="mono">{{ formatDuration(item.category?.slug, item.duration) }}</td>
+            <td>{{ item.uploader?.nickname || item.uploader?.username || '—' }}</td>
+            <td class="mono">{{ formatCreatedAt(item.createdAt) }}</td>
             <td>
               <div class="rowacts">
-                <RouterLink v-permission="'media:read'" to="/media/12" class="act" title="查看">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z" />
-                    <circle cx="12" cy="12" r="3" />
-                  </svg>
-                </RouterLink>
-                <button v-permission="'media:edit'" class="act" type="button" title="编辑" @click="openEdit(item)">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <button v-permission="'media:edit'" class="act" type="button" title="编辑" aria-label="编辑媒资" @click="openEdit(item)">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <path d="M12 20h9" />
                     <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
                   </svg>
                 </button>
-                <!-- TODO(P2 自行实现)：v-permission="'media:delete'"，editor/viewer 不渲染 -->
-                <button class="act act--danger" type="button" title="删除" @click="onDelete(item)">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path
-                      d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M6 6l1 14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-14"
-                    />
+                <button v-permission="'media:delete'" class="act act--danger" type="button" title="删除" aria-label="删除媒资" @click="onDelete(item)">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M6 6l1 14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-14" />
                   </svg>
                 </button>
               </div>
@@ -71,17 +70,17 @@
       </table>
 
       <el-pagination
-          class="pager"
-          v-model:current-page="page"
-          v-model:page-size="pageSize"
-          :page-sizes="[10, 20, 50]"
-          :total="total"
-          layout="total, prev, pager, next"
-          @current-change="onCurrentChange"
+        class="pager"
+        v-model:current-page="page"
+        v-model:page-size="pageSize"
+        :page-sizes="[10, 20, 50]"
+        :total="total"
+        layout="total, sizes, prev, pager, next"
+        @current-change="onPageChange"
+        @size-change="onPageSizeChange"
       />
     </div>
 
-    <!-- 编辑媒资弹窗 -->
     <el-dialog v-model="editVisible" title="编辑媒资" width="480px">
       <el-form :model="editForm" label-width="72px">
         <el-form-item label="标题">
@@ -89,12 +88,12 @@
         </el-form-item>
         <el-form-item label="分类">
           <el-select v-model="editForm.categoryId" placeholder="选择分类" style="width: 100%">
-            <el-option v-for="c in categoryOptions" :key="c.id" :label="c.name" :value="c.id" />
+            <el-option v-for="category in MEDIA_CATEGORY_OPTIONS" :key="category.id" :label="category.name" :value="category.id" />
           </el-select>
         </el-form-item>
         <el-form-item label="状态">
           <el-select v-model="editForm.status" style="width: 100%">
-            <el-option v-for="s in statusOptions" :key="s.value" :label="s.label" :value="s.value" />
+            <el-option v-for="status in MEDIA_STATUS_OPTIONS" :key="status.value" :label="status.label" :value="status.value" />
           </el-select>
         </el-form-item>
         <el-form-item label="标签">
@@ -118,33 +117,34 @@
 </template>
 
 <script setup lang="ts">
+import {onMounted, reactive, ref} from 'vue'
+import {ElMessage, ElMessageBox} from 'element-plus'
 import StatusChip from '@/components/StatusChip.vue'
+import {MEDIA_CATEGORY_OPTIONS, MEDIA_STATUS_OPTIONS} from '@/constants/media.ts'
+import {deleteMediaAPI, getMediaListAPI, type MediaStatus, updateMediaAPI} from '@/api/media.ts'
 import MediaSearchBar from './components/MediaSearchBar.vue'
-import {computed, onMounted, reactive, ref} from "vue";
-import {getMediaListAPI, updateMediaAPI, deleteMediaAPI, type MediaStatus} from "@/api/media.ts";
-import {ElMessage, ElMessageBox} from "element-plus";
 
-export interface MediaInfo {
-  id: number,
-  title: string,
-  status: string,
-  tags: string[],
-  fileSize: number,
-  duration: number,
-  fileName: string,
-  fileUrl: string,
-  coverUrl: string | null,
-  mimeType: string,
+interface MediaInfo {
+  id: number
+  title: string
+  status: MediaStatus
+  tags: string[]
+  fileSize: number
+  duration: number | null
+  fileName: string | null
+  fileUrl: string | null
+  coverUrl: string | null
+  mimeType: string | null
   category: {
-    id: number,
-    name: string,
+    id: number
+    name: string
     slug: string
-  },
+  } | null
   uploader: {
-    id: number,
-    nickname: string,
+    id: number
+    nickname: string | null
     username: string
-  },
+  } | null
   createdAt: string
 }
 
@@ -152,46 +152,98 @@ const mediaList = ref<MediaInfo[]>([])
 const total = ref(0)
 const page = ref(1)
 const pageSize = ref(10)
-
-onMounted(async () => {
-  loadData(1 , 10)
+const filters = reactive<{
+  keyword: string
+  categoryId?: number
+  status?: MediaStatus
+}>({
+  keyword: '',
+  categoryId: undefined,
+  status: undefined,
 })
 
-const loadData = async (page = 1, pageSize = 10) => {
+let requestSequence = 0
+
+const normalizedKeyword = () => filters.keyword.trim() || undefined
+
+const loadData = async () => {
+  const sequence = ++requestSequence
+
   try {
-    const res = await getMediaListAPI(page, pageSize)
+    const res = await getMediaListAPI(
+      page.value,
+      pageSize.value,
+      normalizedKeyword(),
+      filters.status,
+      filters.categoryId,
+    )
+
+    if (sequence !== requestSequence) return
+
     mediaList.value = res.data.list
     total.value = res.data.total
-  } catch (e) {
-    console.error('媒资资源加载失败', e)
+  } catch (error) {
+    if (sequence !== requestSequence) return
+
+    console.error('媒资资源加载失败', error)
     ElMessage.error('媒资资源加载失败')
   }
 }
 
-const onCurrentChange = () => {
-  loadData(page.value, pageSize.value)
+const onSearch = () => {
+  page.value = 1
+  void loadData()
 }
 
-// 状态展示映射：StatusChip 颜色 + 中文标签（改完状态后列表据此刷新显示）
-const statusMeta: Record<string, { type: 'ok' | 'info' | 'warn'; label: string }> = {
+const onReset = () => {
+  filters.keyword = ''
+  filters.categoryId = undefined
+  filters.status = undefined
+  page.value = 1
+  void loadData()
+}
+
+const onPageChange = () => {
+  void loadData()
+}
+
+const onPageSizeChange = () => {
+  page.value = 1
+  void loadData()
+}
+
+onMounted(() => {
+  void loadData()
+})
+
+const statusMeta: Record<MediaStatus, { type: 'ok' | 'warn'; label: string }> = {
   published: { type: 'ok', label: '已上架' },
-  draft: { type: 'info', label: '草稿' },
   offline: { type: 'warn', label: '已下架' },
 }
 
-// ---- 编辑媒资 ----
-// 分类固定 4 类（与后端 seed 一致）；有分类接口后可改为动态拉取
-const categoryOptions = [
-  { id: 1, name: '视频' },
-  { id: 2, name: '音频' },
-  { id: 3, name: '图片' },
-  { id: 4, name: '文档' },
-]
-const statusOptions = [
-  { value: 'draft', label: '草稿' },
-  { value: 'published', label: '已上架' },
-  { value: 'offline', label: '已下架' },
-]
+// 数据库迁移前的旧 draft 行按已确认的业务规则展示为已上架，避免暴露原始内部值。
+const normalizedStatus = (status: string): MediaStatus =>
+  status === 'offline' ? 'offline' : 'published'
+
+const formatFileSize = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1)} MB`
+
+const formatDuration = (categorySlug: string | undefined, duration: number | null) => {
+  if (!['video', 'audio'].includes(categorySlug ?? '') || duration === null) return '--'
+
+  const minutes = Math.floor(duration / 60)
+  const seconds = duration % 60
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
+}
+
+const formatCreatedAt = (createdAt: string) => {
+  const date = new Date(createdAt)
+  if (Number.isNaN(date.getTime())) return '—'
+
+  return new Intl.DateTimeFormat('zh-CN', {
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date)
+}
 
 const editVisible = ref(false)
 const editSaving = ref(false)
@@ -205,16 +257,15 @@ const editForm = reactive<{
   id: 0,
   title: '',
   categoryId: undefined,
-  status: 'draft',
+  status: 'published',
   tags: [],
 })
 
-// 打开弹窗并回填当前行数据
 const openEdit = (item: MediaInfo) => {
   editForm.id = item.id
   editForm.title = item.title
   editForm.categoryId = item.category?.id
-  editForm.status = item.status as MediaStatus
+  editForm.status = normalizedStatus(item.status)
   editForm.tags = [...(item.tags ?? [])]
   editVisible.value = true
 }
@@ -224,6 +275,7 @@ const onSave = async () => {
     ElMessage.warning('标题不能为空')
     return
   }
+
   editSaving.value = true
   try {
     await updateMediaAPI(editForm.id, {
@@ -234,23 +286,21 @@ const onSave = async () => {
     })
     ElMessage.success('修改成功')
     editVisible.value = false
-    await loadData(page.value, pageSize.value)
-  } catch (e) {
-    console.error('媒资修改失败', e)
+    await loadData()
+  } catch (error) {
+    console.error('媒资修改失败', error)
     ElMessage.error('媒资修改失败')
   } finally {
     editSaving.value = false
   }
 }
 
-// ---- 删除媒资 ----
 const onDelete = async (item: MediaInfo) => {
-  // 二次确认；用户点取消会 reject，catch 里直接 return 不往下走
   try {
     await ElMessageBox.confirm(
       `确定删除「${item.title}」吗？删除后不可恢复。`,
       '删除确认',
-      { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
+      {type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消'},
     )
   } catch {
     return
@@ -259,17 +309,16 @@ const onDelete = async (item: MediaInfo) => {
   try {
     await deleteMediaAPI(item.id)
     ElMessage.success('删除成功')
-    // 若删的是当前页最后一条，回退一页，避免停在空页
+
     if (mediaList.value.length === 1 && page.value > 1) {
       page.value--
     }
-    await loadData(page.value, pageSize.value)
-  } catch (e) {
-    console.error('媒资删除失败', e)
+    await loadData()
+  } catch (error) {
+    console.error('媒资删除失败', error)
     ElMessage.error('媒资删除失败')
   }
 }
-
 </script>
 
 <style lang="scss" scoped src="./style.scss"></style>

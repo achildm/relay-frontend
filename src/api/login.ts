@@ -21,10 +21,20 @@ export function refreshAPI(refreshToken: string) {
   })
 }
 
-// 获取当前登录用户个人信息
+// 当前登录用户信息
 export function getLoginInfoAPI() {
   return request({
     method: 'GET',
     url: '/auth/me'
   });
+}
+
+// 退出登录：调用方会先清空本地登录态，故显式携带退出前捕获的 access token。
+export function logoutAPI(accessToken: string) {
+  return request({
+    method: 'POST',
+    url: '/auth/logout',
+    skipAuthRefresh: true,
+    headers: accessToken ? {Authorization: `Bearer ${accessToken}`} : undefined,
+  })
 }

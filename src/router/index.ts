@@ -2,7 +2,6 @@ import { createRouter, createWebHistory } from 'vue-router'
 import {useUserStore} from "@/store/useUserStore.ts";
 
 // 静态路由骨架：仅用于预览各静态页面。
-// TODO(P2 自行实现)：登录态守卫、按角色动态注入路由(RBAC)、页面标题等
 const router = createRouter({
   history: createWebHistory(),
   routes: [
@@ -30,12 +29,6 @@ const router = createRouter({
           meta: { title: '媒资管理' },
         },
         {
-          path: 'media/:id',
-          name: 'media-detail',
-          component: () => import('@/views/media-detail/index.vue'),
-          meta: { title: '媒资详情' },
-        },
-        {
           path: 'upload',
           name: 'upload',
           component: () => import('@/views/upload/index.vue'),
@@ -54,7 +47,7 @@ router.beforeEach((to) => {
     return '/login'
   }
 
-  if (logged && to.path === 'login') {
+  if (logged && to.path === '/login') {
     return '/'
   }
 

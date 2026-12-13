@@ -1,6 +1,6 @@
 import {request} from "@/utils/request.ts";
 
-export type MediaStatus = 'draft' | 'published' | 'offline'
+export type MediaStatus = 'published' | 'offline'
 
 export function getMediaListAPI(page: number, pageSize: number, keyword?: string, status?: MediaStatus, categoryId?: number) {
   return request({

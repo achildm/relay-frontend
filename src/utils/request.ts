@@ -2,7 +2,7 @@ import type {AxiosRequestConfig} from "axios";
 import httpInstance from "@/utils/http.ts";
 
 export interface CancelablePromise<T> extends Promise<T> {
-  cancel: (reason?: string) => {},
+  cancel: (reason?: string) => void,
 }
 
 export function request<T = any>(config: AxiosRequestConfig): CancelablePromise<T> {
@@ -14,7 +14,10 @@ export function request<T = any>(config: AxiosRequestConfig): CancelablePromise<
     cancel = (reason?: string) => controller.abort(reason)
   }
 
-  const promise = httpInstance(config)
+  const promise = httpInstance(config) as CancelablePromise<T>
   promise.cancel = cancel
   return promise
 }
+
+
+

@@ -28,7 +28,7 @@
             <path d="M20 6L9 17l-5-5"/>
           </svg>
         </template>
-        <template #desc>草稿 {{ overviewInfo.stats.draft }} · 下架 {{ overviewInfo.stats.offline }}</template>
+        <template #desc>下架 {{ overviewInfo.stats.offline }}</template>
       </StatCard>
 
       <StatCard label="本周上传" :value="overviewInfo.stats.weekUploads">
@@ -52,20 +52,10 @@
 
       <ChartCard title="媒资状态统计" hint="按状态">
         <div class="bars">
-          <div class="bars__item">
-            <span class="mono">23</span>
-            <div class="bars__col" style="height: 100px; background: var(--ok)"></div>
-            <span class="bars__name">已上架</span>
-          </div>
-          <div class="bars__item">
-            <span class="mono">11</span>
-            <div class="bars__col" style="height: 48px; background: var(--info)"></div>
-            <span class="bars__name">草稿</span>
-          </div>
-          <div class="bars__item">
-            <span class="mono">11</span>
-            <div class="bars__col" style="height: 48px; background: var(--warn)"></div>
-            <span class="bars__name">已下架</span>
+          <div v-for="item in statusBars" :key="item.label" class="bars__item">
+            <span class="mono">{{ item.value }}</span>
+            <div class="bars__col" :style="{height: `${item.height}px`, background: item.color}" />
+            <span class="bars__name">{{ item.label }}</span>
           </div>
         </div>
       </ChartCard>
@@ -120,7 +110,6 @@ export interface OverviewInfo {
     storageQuota: number,
     weekUploads: number,
     published: number,
-    draft: number,
     offline: number
   },
   uploadTrend:
@@ -144,7 +133,6 @@ const overviewInfo = ref<OverviewInfo>({
     storageQuota: 0,
     weekUploads: 0,
     published: 0,
-    draft: 0,
     offline: 0
   },
   uploadTrend: [],
@@ -179,6 +167,16 @@ onMounted(async () => {
     ElMessage.error('资源加载失败，请检查网络问题或者联系管理员')
     console.error('资源加载出错：', e)
   }
+})
+
+const statusBars = computed(() => {
+  const {published, offline} = overviewInfo.value.stats
+  const max = Math.max(published, offline, 1)
+
+  return [
+    {label: '已上架', value: published, color: 'var(--ok)', height: Math.max(Math.round((published / max) * 100), 4)},
+    {label: '已下架', value: offline, color: 'var(--warn)', height: Math.max(Math.round((offline / max) * 100), 4)},
+  ]
 })
 
 const trendOption = computed<EChartsOption>(() => ({

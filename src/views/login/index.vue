@@ -31,7 +31,6 @@ const handleLogin = async () => {
       <h3>欢迎回来</h3>
       <p class="login__sub">登录以进入媒资管理中台</p>
 
-      <!-- TODO(P2 自行实现)：表单校验、调 mock /auth/login、存双 token、跳转 -->
       <form class="login__form" @submit.prevent>
         <div class="input">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">

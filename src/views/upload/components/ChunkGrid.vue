@@ -31,7 +31,6 @@ const statMapping: Record<string, string> = {
   '未上传': ''
 }
 
-// TODO(P5 自行实现)：由真实上传任务的分片状态驱动
 const cells = computed<ChunkStat[]>(() => {
   const stats = props.chunkStats ?? []
   return stats.map((item: ChunkStat) => ({
