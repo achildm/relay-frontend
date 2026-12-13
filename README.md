@@ -16,3 +16,8 @@ vue+pinia+Element-Plus+scss+typescript
   + 优化点：
     * at不存在localStorage中，仅通过内存存储，随着请求发送至后端
     * rt应该存在于cookie中，并设立HttpOnly，杜绝XSS攻击（防止js注入通过localStorage.getItem获取rt），而https密文传输将cookie设立为密文，使得hacker无法通过抓包直接获取rt，提升用户数据安全性
+- 大文件断点续传：对于大小比较大的文件进行断点上传，支持暂停与重试上传文件
+  + worker pool并发控制：手写并发池控制分片上传的最大并发数为4
+  + 使用Web Worker创建子线程，利用子线程完成大文件的哈希计算工作，防止主线程阻塞
+  + 使用增量哈希的方式计算大文件哈希值，防止大文件计算哈希时占满内存
+  + 基于hash做出秒传与续传判断
