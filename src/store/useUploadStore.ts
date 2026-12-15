@@ -1,5 +1,5 @@
 import {defineStore} from 'pinia'
-import {computed, ref} from 'vue'
+import {computed, reactive, ref} from 'vue'
 import {chunkAPI, mergeAPI, verifyAPI} from '@/api/upload.ts'
 import {createMediaAPI} from '@/api/media.ts'
 import {useUserStore} from '@/store/useUserStore.ts'
@@ -45,6 +45,11 @@ export interface UploadTask {
 
 type CancelableRequest = CancelablePromise<unknown>
 
+interface UploadRuntime {
+  completedBytes: number
+  uploadingBytes: Map<number, number>
+}
+
 const runningTasks = new Set<string>()
 const runVersions = new Map<string, number>()
 const hashWorkers = new Map<string, Worker>()
@@ -71,13 +76,32 @@ const createChunkStats = (totalChunks: number, uploadedIndexes: number[] = []): 
 }
 
 const isAbortError = (error: unknown) => {
-  const candidate = error as {code?: string; name?: string}
+  const candidate = error as { code?: string; name?: string }
   return candidate?.code === 'ERR_CANCELED' || candidate?.name === 'CanceledError' || candidate?.name === 'AbortError'
 }
 
 export const useUploadStore = defineStore(
   'upload',
   () => {
+    const runtimeMap = reactive(new Map<string, UploadRuntime>)
+
+    const initRuntime = (
+      taskId: string,
+      fileSize: number,
+      uploadedIndexs: number[]
+    ) => {
+      const indexes = [...new Set(uploadedIndexs)]
+      const completedBytes = indexes.reduce(
+        (sum, index) => sum + Math.min(CHUNKSIZE, fileSize - index * CHUNKSIZE),
+        0
+      )
+      const uploadRuntime: UploadRuntime = {
+        completedBytes,
+        uploadingBytes: new Map<number, number>
+      }
+      runtimeMap.set(taskId, uploadRuntime)
+    }
+
     const tasks = ref<Record<string, UploadTask>>({})
     const activeTaskId = ref<string | null>(null)
 
@@ -247,22 +271,41 @@ export const useUploadStore = defineStore(
           if (!chunk) return
 
           chunk.stat = CHUNKUPLOADING
+
+          const uploadRuntime = runtimeMap.get(taskId)
+
           const blob = file.slice(
             chunk.chunkIndex * CHUNKSIZE,
             (chunk.chunkIndex + 1) * CHUNKSIZE,
           )
-          const request = trackRequest(taskId, chunkAPI(getTask(taskId)!.fileHash!, chunk.chunkIndex, blob))
+          const request = trackRequest(
+            taskId,
+            chunkAPI(getTask(taskId)!.fileHash!,
+              chunk.chunkIndex,
+              blob,
+              (bytes) => {
+                if (!isTaskRunnable(taskId, version)) return
+
+                uploadRuntime!.uploadingBytes.set(chunk.chunkIndex, bytes)
+              }
+            )
+          )
 
           try {
             await request
             if (!isTaskRunnable(taskId, version)) return
             chunk.stat = CHUNKUPLOADED
+
+            uploadRuntime!.completedBytes += blob.size
+
             updateTask(taskId, {})
           } catch (error) {
             if (!isTaskRunnable(taskId, version) || isAbortError(error)) return
             chunk.stat = CHUNKUPLOADFAIL
             updateTask(taskId, {errorMessage: `第 ${chunk.chunkIndex + 1} 片上传失败`})
           } finally {
+            uploadRuntime!.uploadingBytes.delete(chunk.chunkIndex)
+
             untrackRequest(taskId, request as CancelableRequest)
           }
         }
@@ -330,10 +373,13 @@ export const useUploadStore = defineStore(
         status: 'uploading',
         errorMessage: null,
       })
+
+      initRuntime(taskId, file.size, uploadedIndexes)
+
       await uploadMissingChunks(taskId, file, version)
     }
 
-    const runTask = async (taskId: string, options: {forceHash?: boolean} = {}) => {
+    const runTask = async (taskId: string, options: { forceHash?: boolean } = {}) => {
       if (runningTasks.has(taskId)) return
 
       const task = getTask(taskId)
@@ -446,6 +492,9 @@ export const useUploadStore = defineStore(
       task.chunkStats.forEach(chunk => {
         if (chunk.stat === CHUNKUPLOADING) chunk.stat = CHUNKUNUPLOAD
       })
+
+      runtimeMap.get(taskId)?.uploadingBytes.clear()
+
       updateTask(taskId, {status: 'paused', errorMessage: null})
     }
 
@@ -470,6 +519,8 @@ export const useUploadStore = defineStore(
       await deleteUploadFile(taskId)
       delete tasks.value[taskId]
 
+      runtimeMap.delete(taskId)
+
       if (activeTaskId.value === taskId) {
         activeTaskId.value = Object.values(tasks.value)
           .filter(task => task.ownerUserId === currentUserId())
@@ -492,6 +543,11 @@ export const useUploadStore = defineStore(
 
       await Promise.all(userTasks.map(async task => {
         if (task.status === 'completed') return
+
+        userTasks.forEach(task => {
+          const uploadedChunkIndexes = task.chunkStats.filter(chunk => chunk.stat === CHUNKUPLOADED).map(chunk => chunk.chunkIndex)
+          initRuntime(task.taskId, task.fileSize, uploadedChunkIndexes)
+        })
 
         // 该状态只差创建媒资记录，不依赖本地 File；刷新后可安全地自动补偿。
         if (task.status === 'mediaPending') {
@@ -523,6 +579,13 @@ export const useUploadStore = defineStore(
       })
     }
 
+    const getUploadedBytes = (taskId: string): number => {
+      const uploadRuntime = runtimeMap.get(taskId)
+      if (!uploadRuntime) return 0
+      const uploadingBytes = [...uploadRuntime!.uploadingBytes.values()].reduce((sum, chunk) => sum += chunk, 0)
+      return uploadRuntime.completedBytes + uploadingBytes
+    }
+
     return {
       tasks,
       activeTaskId,
@@ -535,6 +598,7 @@ export const useUploadStore = defineStore(
       removeTask,
       restoreTasks,
       pauseActiveTasks,
+      getUploadedBytes,
     }
   },
   {

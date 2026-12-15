@@ -208,9 +208,12 @@ const getChunks = (task: UploadTask, status: string) =>
     task.chunkStats.filter(chunk => chunk.stat === status)
 
 const getProgress = (task: UploadTask) => {
-  if (task.status === 'completed') return 100
-  if (!task.totalChunks) return 0
-  return Math.floor((getChunks(task, CHUNKUPLOADED).length / task.totalChunks) * 100)
+  if (task.status === 'completed' || 'merging' || 'mediaPending' || task.isInstant) return 100
+  if (!task.totalChunks || !task.fileSize) return 0
+
+  const uploadedBytes = uploadStore.getUploadedBytes(task.taskId)
+
+  return Math.min(Math.floor((uploadedBytes / task.fileSize) * 100), 100)
 }
 
 const formatFileSize = (task: UploadTask) => (task.fileSize / 1024 / 1024).toFixed(1)

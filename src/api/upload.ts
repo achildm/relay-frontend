@@ -12,7 +12,12 @@ export const verifyAPI = (fileHash: string, fileName: string, totalChunks: numbe
   })
 }
 
-export const chunkAPI = (fileHash: string, chunkIndex: number, chunk: Blob) => {
+export const chunkAPI = (
+  fileHash: string,
+  chunkIndex: number,
+  chunk: Blob,
+  onProgress: (bytes: number) => void
+) => {
   const fd = new FormData()
   fd.append('chunk', chunk)
   fd.append('fileHash', fileHash)
@@ -20,7 +25,11 @@ export const chunkAPI = (fileHash: string, chunkIndex: number, chunk: Blob) => {
   return request({
     url: '/upload/chunk',
     method: 'POST',
-    data: fd
+    data: fd,
+    onUploadProgress: (event) => {
+      const uploadedBytes = (event.progress ?? 0) * chunk.size
+      onProgress(uploadedBytes)
+    }
   })
 }
 
