@@ -10,20 +10,23 @@ const props = defineProps({
 
 const fileInputRef = ref<HTMLInputElement | null>(null)
 const isDragging = ref(false)
-const emit = defineEmits<{file: [file: File]}>()
+const emit = defineEmits<{
+  files: [files: File[]]
+}>()
 
-const pickFirstFile = (files: FileList | null | undefined) => {
-  const file = files?.item(0)
-  if (file) emit('file', file)
+const pickFiles = (originFiles: FileList | null | undefined) => {
+  if (!originFiles?.length) return
+  const files = Array.from(originFiles)
+  emit('files', files)
 }
 
 const handleDrop = (event: DragEvent) => {
   isDragging.value = false
-  pickFirstFile(event.dataTransfer?.files)
+  pickFiles(event.dataTransfer?.files)
 }
 
 const handleFileChange = (event: Event) => {
-  pickFirstFile((event.target as HTMLInputElement).files)
+  pickFiles((event.target as HTMLInputElement).files)
 }
 
 const triggerFileInput = () => {
@@ -61,6 +64,7 @@ const onDragLeave = (event: DragEvent) => {
     <input
         ref="fileInputRef"
         type="file"
+        multiple
         hidden
         @change="handleFileChange"
         @click.stop

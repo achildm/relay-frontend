@@ -2,6 +2,7 @@ import axios, {type AxiosError, type InternalAxiosRequestConfig} from 'axios'
 import {refreshAPI} from '@/api/login.ts'
 import router from '@/router'
 import {useUserStore} from '@/store/useUserStore.ts'
+import {useUploadStore} from "@/store/useUploadStore.ts";
 
 declare module 'axios' {
   interface AxiosRequestConfig {
@@ -47,6 +48,7 @@ export const resetAuthRefreshQueue = (reason: unknown = new Error('登录状态�
 
 const clearAuthAndRedirect = (reason: unknown) => {
   resetAuthRefreshQueue(reason)
+  useUploadStore().pauseActiveTasks()
   useUserStore().clearInfo()
   void router.replace('/login')
 }

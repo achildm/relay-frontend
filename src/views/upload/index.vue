@@ -8,12 +8,12 @@
         <img src="@/assets/upload/speed.svg" alt="">
         总速度
         <div class="upload__speed-value">
-          {{ 21.2 }} MiB/s
+          {{ formatSpeed(uploadStore.allTaskSpeed) }}
         </div>
       </div>
     </div>
 
-    <UploadDropzone @file="handleFile" :is-empty="visibleTasks.length === 0"/>
+    <UploadDropzone @files="handleFiles" :is-empty="visibleTasks.length === 0"/>
 
     <section v-if="visibleTasks.length" class="task-list" aria-label="上传任务">
       <div class="task-list__tabs">
@@ -53,8 +53,8 @@
             </div>
             <div class="task__transfer">
               <template v-if="task.status === 'uploading'">
-                12.8 MiB/s
-                <small>剩余约 44 秒</small>
+                {{ formatSpeed(uploadStore.getTaskSpeed(task.taskId)) }}
+                <small>{{ formatRemainingTime(uploadStore.getRemainingTime(task.taskId)) }}</small>
               </template>
               <span v-else-if="task.errorMessage" class="task__error">{{ task.errorMessage }}</span>
               <span v-else>—</span>
@@ -180,7 +180,7 @@ interface TaskAction {
 const getActions = (task: UploadTask) => {
   const {taskId, status} = task
   const actions: TaskAction[] = []
-  if (status === 'hashing' || status === 'uploading') {
+  if (status === 'hashing' || status === 'uploading' || status === 'queued') {
     actions.push({label: '暂停', icon: pauseIcon, run: () => uploadStore.pauseTask(taskId)})
   } else if (status === 'paused') {
     actions.push({label: '继续', icon: resumeIcon, run: () => uploadStore.resumeTask(taskId)})
@@ -208,7 +208,7 @@ const getChunks = (task: UploadTask, status: string) =>
     task.chunkStats.filter(chunk => chunk.stat === status)
 
 const getProgress = (task: UploadTask) => {
-  if (task.status === 'completed' || 'merging' || 'mediaPending' || task.isInstant) return 100
+  if (['completed', 'merging', 'mediaPending'].includes(task.status) || task.isInstant) return 100
   if (!task.totalChunks || !task.fileSize) return 0
 
   const uploadedBytes = uploadStore.getUploadedBytes(task.taskId)
@@ -234,6 +234,8 @@ const getStatusLabel = (task: UploadTask) => {
       return registrationFailed(task) ? '登记失败' : '登记媒资中'
     case 'completed':
       return task.isInstant ? '秒传完成' : '上传完成'
+    case "queued":
+      return '排队中'
   }
 }
 
@@ -262,9 +264,15 @@ const getBarClass = (task: UploadTask) => {
   return ''
 }
 
-const handleFile = async (file: File) => {
+const handleFiles = async (files: File[]) => {
   try {
-    await uploadStore.createTask(file)
+    const failedFiles = await uploadStore.createTasks(files)
+
+    if (failedFiles.length) {
+      ElMessage.warning(
+          `${failedFiles.length} 个文件创建失败，${failedFiles.slice(0, 3).join('；')}`
+      )
+    }
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : '无法创建上传任务')
   }
@@ -287,6 +295,35 @@ const removeTask = async (task: UploadTask) => {
     expandedIds.value.delete(task.taskId)
   } catch {
     ElMessage.error('移除失败，请重试')
+  }
+}
+
+const formatSpeed = (speed: null | number) => {
+  if (speed === null) return '--'
+  else {
+    if (speed >= 1024*1024) {
+      return (speed / 1024 / 1024).toFixed(1) + 'MiB/s'
+    } else if (speed >= 1024) {
+      return (speed / 1024).toFixed(1) + 'KiB/s'
+    } else {
+      return speed.toFixed(0) + 'B/s'
+    }
+  }
+}
+
+const formatRemainingTime = (seconds: number | null): string => {
+  if (seconds === null) return '--'
+
+  const hour = Math.floor(seconds / 3600)
+  const minutes = Math.floor((seconds % 3600) / 60)
+  const remainingSeconds = seconds % 60
+
+  if (seconds >= 3600) {
+    return '剩余约' + hour + '时' + minutes + '分'
+  } else if (seconds >= 60) {
+    return '剩余约' + minutes + '分' + remainingSeconds + '秒'
+  } else {
+    return '剩余约' + remainingSeconds + '秒'
   }
 }
 

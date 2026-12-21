@@ -24,6 +24,7 @@ export type UploadTaskStatus =
   | 'merging'
   | 'mediaPending'
   | 'completed'
+  | 'queued'
 
 export interface UploadTask {
   taskId: string
@@ -41,13 +42,21 @@ export interface UploadTask {
   errorMessage: string | null
   createdAt: number
   updatedAt: number
+  queueOrder: number
 }
 
 type CancelableRequest = CancelablePromise<unknown>
 
+interface SpeedSample {
+  timestamp: number,
+  bytes: number
+}
+
 interface UploadRuntime {
   completedBytes: number
   uploadingBytes: Map<number, number>
+  samples: SpeedSample[],
+  speed: number
 }
 
 const runningTasks = new Set<string>()
@@ -83,7 +92,46 @@ const isAbortError = (error: unknown) => {
 export const useUploadStore = defineStore(
   'upload',
   () => {
+    const MAX_CONCURRENT_TASKS = 2
+    let schedulerEnabled = true
+    let queueSequence = 0
     const runtimeMap = reactive(new Map<string, UploadRuntime>)
+    const waitingQueue = computed(() => {
+      return visibleTasks.value.filter(task => task.status === 'queued').sort((a, b) => a.queueOrder - b.queueOrder)
+    })
+
+    const scheduleTask = () => {
+      if (!schedulerEnabled) return
+
+      while (runningTasks.size < MAX_CONCURRENT_TASKS) {
+        const task = waitingQueue.value.find(
+          task => !runningTasks.has(task.taskId)
+        )
+
+        if (!task) break
+
+        void runTask(task.taskId)
+      }
+    }
+
+    let speedTimer: ReturnType<typeof setInterval> | null = null
+
+    const startSpeedTimer = () => {
+      if (speedTimer !== null) return;
+
+      speedTimer = setInterval(() => {
+        if (uploadingTasks.value.length === 0) {
+          if (speedTimer !== null) {
+            clearInterval(speedTimer)
+            speedTimer = null
+          }
+          return;
+        }
+        uploadingTasks.value.forEach((task) => {
+          sampleSpeed(task.taskId)
+        })
+      }, 1000)
+    }
 
     const initRuntime = (
       taskId: string,
@@ -97,7 +145,9 @@ export const useUploadStore = defineStore(
       )
       const uploadRuntime: UploadRuntime = {
         completedBytes,
-        uploadingBytes: new Map<number, number>
+        uploadingBytes: new Map<number, number>,
+        samples: [],
+        speed: 0
       }
       runtimeMap.set(taskId, uploadRuntime)
     }
@@ -138,6 +188,8 @@ export const useUploadStore = defineStore(
           return left.taskId.localeCompare(right.taskId)
         })
     })
+
+    const uploadingTasks = computed(() => visibleTasks.value.filter(task => task.status === 'uploading'))
 
     const getTask = (taskId: string) => tasks.value[taskId]
 
@@ -375,6 +427,8 @@ export const useUploadStore = defineStore(
       })
 
       initRuntime(taskId, file.size, uploadedIndexes)
+      sampleSpeed(taskId)
+      startSpeedTimer()
 
       await uploadMissingChunks(taskId, file, version)
     }
@@ -392,7 +446,7 @@ export const useUploadStore = defineStore(
       runningTasks.add(taskId)
 
       try {
-        if (task.status === 'mediaPending' && task.fileHash && task.fileUrl) {
+        if (task.fileHash && task.fileUrl) {
           await registerMedia(taskId, task.fileSize, version)
           return
         }
@@ -418,13 +472,19 @@ export const useUploadStore = defineStore(
         })
       } finally {
         // 暂停后又恢复时，旧执行链不能删除新执行链的运行标记。
-        if (isCurrentRun(taskId, version)) runningTasks.delete(taskId)
+        if (isCurrentRun(taskId, version)) {
+          runningTasks.delete(taskId)
+          scheduleTask()
+          if (getTask(taskId)?.status === 'completed') {
+            runVersions.delete(taskId)
+          }
+        }
       }
     }
 
     const creatingTaskForOwners = new Set<string>()
 
-    const createTask = async (file: File) => {
+    const createTasks = async (files: File[]) => {
       const userId = currentUserId()
       if (!userId) throw new Error('请先登录后再上传文件')
       if (creatingTaskForOwners.has(userId)) {
@@ -432,45 +492,49 @@ export const useUploadStore = defineStore(
       }
 
       creatingTaskForOwners.add(userId)
+      const failedFiles: string[] = []
       try {
-        if (file.size === 0) {
-          throw new Error('不支持上传空文件')
+        for (const file of files) {
+          try {
+            if (file.size === 0) {
+              throw new Error('不支持上传空文件')
+            }
+
+            const taskId = createTaskId()
+            await saveUploadFile(taskId, file)
+
+            const task: UploadTask = {
+              taskId,
+              ownerUserId: userId,
+              fileName: file.name,
+              fileSize: file.size,
+              mimeType: file.type,
+              lastModified: file.lastModified,
+              totalChunks: Math.ceil(file.size / CHUNKSIZE),
+              fileHash: null,
+              chunkStats: createChunkStats(Math.ceil(file.size / CHUNKSIZE)),
+              status: 'queued',
+              isInstant: false,
+              fileUrl: null,
+              errorMessage: null,
+              createdAt: now(),
+              updatedAt: now(),
+              queueOrder: ++queueSequence
+            }
+
+            tasks.value[taskId] = task
+            activeTaskId.value = taskId
+            scheduleTask()
+          } catch (e) {
+            const reason = e instanceof Error ? e.message : '未知错误'
+            failedFiles.push(`${file.name}：${reason}`)
+          }
         }
-
-        const hasActiveTask = Object.values(tasks.value).some(task =>
-          task.ownerUserId === userId && task.status !== 'completed',
-        )
-        if (hasActiveTask) {
-          throw new Error('当前已有未完成上传任务，请先完成或移除后再选择文件')
-        }
-
-        const taskId = createTaskId()
-        await saveUploadFile(taskId, file)
-
-        const task: UploadTask = {
-          taskId,
-          ownerUserId: userId,
-          fileName: file.name,
-          fileSize: file.size,
-          mimeType: file.type,
-          lastModified: file.lastModified,
-          totalChunks: Math.ceil(file.size / CHUNKSIZE),
-          fileHash: null,
-          chunkStats: createChunkStats(Math.ceil(file.size / CHUNKSIZE)),
-          status: 'hashing',
-          isInstant: false,
-          fileUrl: null,
-          errorMessage: null,
-          createdAt: now(),
-          updatedAt: now(),
-        }
-
-        tasks.value[taskId] = task
-        activeTaskId.value = taskId
-        void runTask(taskId)
       } finally {
         creatingTaskForOwners.delete(userId)
       }
+
+      return failedFiles
     }
 
     const pauseTask = (taskId: string) => {
@@ -493,9 +557,15 @@ export const useUploadStore = defineStore(
         if (chunk.stat === CHUNKUPLOADING) chunk.stat = CHUNKUNUPLOAD
       })
 
-      runtimeMap.get(taskId)?.uploadingBytes.clear()
+      const uploadRuntime = runtimeMap.get(taskId)
+      if (uploadRuntime) {
+        uploadRuntime.uploadingBytes.clear()
+        uploadRuntime.samples.length = 0
+        uploadRuntime.speed = 0
+      }
 
       updateTask(taskId, {status: 'paused', errorMessage: null})
+      scheduleTask()
     }
 
     const resumeTask = async (taskId: string) => {
@@ -507,7 +577,10 @@ export const useUploadStore = defineStore(
           if (chunk.stat === CHUNKUPLOADFAIL) chunk.stat = CHUNKUNUPLOAD
         })
       }
-      await runTask(taskId)
+      task.errorMessage = null
+      task.status = 'queued'
+      task.queueOrder = ++queueSequence
+      scheduleTask()
     }
 
     const retryTask = async (taskId: string) => {
@@ -526,6 +599,8 @@ export const useUploadStore = defineStore(
           .filter(task => task.ownerUserId === currentUserId())
           .sort((a, b) => b.updatedAt - a.updatedAt)[0]?.taskId ?? null
       }
+
+      runVersions.delete(taskId)
     }
 
     const restoreTasks = async () => {
@@ -537,6 +612,8 @@ export const useUploadStore = defineStore(
         .filter(task => task.ownerUserId === userId)
         .sort((a, b) => b.updatedAt - a.updatedAt)
 
+      queueSequence = userTasks.reduce((max, task) => Math.max(max, task.queueOrder ?? 0), queueSequence)
+
       if (!activeTaskId.value || !tasks.value[activeTaskId.value] || tasks.value[activeTaskId.value].ownerUserId !== userId) {
         activeTaskId.value = userTasks[0]?.taskId ?? null
       }
@@ -544,14 +621,13 @@ export const useUploadStore = defineStore(
       await Promise.all(userTasks.map(async task => {
         if (task.status === 'completed') return
 
-        userTasks.forEach(task => {
-          const uploadedChunkIndexes = task.chunkStats.filter(chunk => chunk.stat === CHUNKUPLOADED).map(chunk => chunk.chunkIndex)
-          initRuntime(task.taskId, task.fileSize, uploadedChunkIndexes)
-        })
+        const uploadedChunkIndexes = task.chunkStats.filter(chunk => chunk.stat === CHUNKUPLOADED).map(chunk => chunk.chunkIndex)
+        initRuntime(task.taskId, task.fileSize, uploadedChunkIndexes)
 
-        // 该状态只差创建媒资记录，不依赖本地 File；刷新后可安全地自动补偿。
-        if (task.status === 'mediaPending') {
-          void runTask(task.taskId)
+        if (task.fileHash && task.fileUrl) {
+          if (task.status === 'mediaPending' && !task.errorMessage) {
+            task.status = 'queued'
+          }
           return
         }
 
@@ -566,13 +642,21 @@ export const useUploadStore = defineStore(
         }
 
         if (['hashing', 'uploading', 'merging'].includes(task.status)) {
-          void runTask(task.taskId)
+          task.status = 'queued'
         }
       }))
+      schedulerEnabled = true
+      scheduleTask()
     }
 
     const pauseActiveTasks = () => {
-      Object.values(tasks.value).forEach(task => {
+      schedulerEnabled = false
+      const userId = currentUserId()
+      if (userId) restoredOwners.delete(userId)
+      visibleTasks.value.forEach(task => {
+        if (task.status === 'mediaPending' && task.errorMessage) {
+          return
+        }
         if (['hashing', 'uploading', 'merging', 'mediaPending'].includes(task.status)) {
           pauseTask(task.taskId)
         }
@@ -586,12 +670,78 @@ export const useUploadStore = defineStore(
       return uploadRuntime.completedBytes + uploadingBytes
     }
 
+    const sampleSpeed = (taskId: string) => {
+      const uploadRuntime = runtimeMap.get(taskId)
+      if (!uploadRuntime) return
+
+      const samples = uploadRuntime.samples
+      const now = performance.now()
+      const uploadedBytes = getUploadedBytes(taskId)
+      const lastSample = uploadRuntime.samples.at(-1)
+
+      if (lastSample && uploadedBytes < lastSample.bytes) {
+        samples.length = 0
+        samples.push({
+          timestamp: now,
+          bytes: uploadedBytes
+        })
+        uploadRuntime.speed = 0
+        return;
+      }
+
+      samples.push({
+        timestamp: now,
+        bytes: uploadedBytes
+      })
+
+      while (
+        samples.length > 1 &&
+        now - samples[0].timestamp > 3000
+        ) {
+        samples.shift()
+      }
+
+      if (samples.length > 1) {
+        const elapsed = (now - samples[0].timestamp) / 1000
+        uploadRuntime.speed = elapsed > 0 ? (uploadedBytes - samples[0].bytes) / elapsed : 0
+      } else {
+        uploadRuntime.speed = 0
+      }
+    }
+
+    const getTaskSpeed = (taskId: string): number | null => {
+      const uploadRuntime = runtimeMap.get(taskId)
+      if (!uploadRuntime || uploadRuntime.samples.length < 2) return null
+      return uploadRuntime.speed
+    }
+
+    const allTaskSpeed = computed(() => {
+      return uploadingTasks.value.reduce<number | null>((sum, task) => {
+        const speed = getTaskSpeed(task.taskId)
+        if (speed === null) return sum
+        return (sum ?? 0) + speed
+      }, null)
+    })
+
+    const getRemainingTime = (taskId: string): null | number => {
+      const uploadRuntime = runtimeMap.get(taskId)
+      if (!uploadRuntime) return null
+      const task = getTask(taskId)
+      const remainingBytes = Math.max(0, task.fileSize - getUploadedBytes(taskId))
+      const speed = getTaskSpeed(taskId)
+
+      if (speed === null || speed <= 0) return null
+
+      return Math.ceil(remainingBytes / speed)
+    }
+
     return {
       tasks,
       activeTaskId,
       activeTask,
       visibleTasks,
-      createTask,
+      uploadingTasks,
+      createTasks,
       pauseTask,
       resumeTask,
       retryTask,
@@ -599,6 +749,10 @@ export const useUploadStore = defineStore(
       restoreTasks,
       pauseActiveTasks,
       getUploadedBytes,
+      sampleSpeed,
+      getTaskSpeed,
+      allTaskSpeed,
+      getRemainingTime,
     }
   },
   {
