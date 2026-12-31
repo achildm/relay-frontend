@@ -1,5 +1,6 @@
 <template>
   <div class="media">
+    <h1 class="page-title">媒资管理</h1>
     <MediaSearchBar
       :keyword="filters.keyword"
       :category-id="filters.categoryId"
@@ -29,12 +30,7 @@
           <tr v-for="item in mediaList" :key="item.id">
             <td>
               <div class="cell-title">
-                <span class="thumb">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                    <rect x="2" y="4" width="20" height="16" rx="2" />
-                    <path d="M10 8l5 4-5 4z" />
-                  </svg>
-                </span>
+                <img :src="getFileIcon(item.fileName || item.title)" width="32" height="38" alt="">
                 <div>
                   <b>{{ item.title }}</b>
                 </div>
@@ -117,6 +113,7 @@
 </template>
 
 <script setup lang="ts">
+import {getFileIcon} from '@/utils/fileIcon'
 import {onMounted, reactive, ref} from 'vue'
 import {ElMessage, ElMessageBox} from 'element-plus'
 import StatusChip from '@/components/StatusChip.vue'

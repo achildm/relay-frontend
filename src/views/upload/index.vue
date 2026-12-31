@@ -35,21 +35,22 @@
       </div>
 
       <template v-else>
-        <article v-for="task in filteredTasks" :key="task.taskId" class="task">
+        <article :data-status="task.status" v-for="task in filteredTasks" :key="task.taskId" class="task">
           <div class="task-row">
             <div class="task__file">
               <img :src="getFileIcon(task.fileName)" width="38" height="44" alt="">
               <div class="task__meta">
-                <b :title="task.fileName">{{ task.fileName }}</b>
-                <small>{{ formatFileSize(task) }} MiB · {{ task.totalChunks }} 片</small>
+                <b tabindex="0" :title="task.fileName">{{ task.fileName }}</b>
+                <small>{{ formatFileSize(task) }}</small>
               </div>
             </div>
             <div class="task__progress">
               <div class="task__progress-label">
-                <StatusChip :type="getStatusType(task)">{{ getStatusLabel(task) }}</StatusChip>
-                <span>{{ getProgress(task) }}%</span>
+                <strong :class="{error: isErrorTask(task)}">{{ getStatusLabel(task) }}</strong>
+                <span v-if="task.status === 'completed'" class="check" aria-hidden="true">✓</span>
+                <span v-else-if="showProgress(task)">{{ getProgress(task) }}%</span>
               </div>
-              <div class="bar" :class="getBarClass(task)"><i :style="{width: getProgress(task) + '%'}"/></div>
+              <div v-if="showProgress(task)" class="bar" role="progressbar" :aria-label="task.fileName" :aria-valuenow="getProgress(task)" :class="getBarClass(task)"><i :style="{width: getProgress(task) + '%'}"/></div>
             </div>
             <div class="task__transfer">
               <template v-if="task.status === 'uploading'">
@@ -57,7 +58,10 @@
                 <small>{{ formatRemainingTime(uploadStore.getRemainingTime(task.taskId)) }}</small>
               </template>
               <span v-else-if="task.errorMessage" class="task__error">{{ task.errorMessage }}</span>
-              <span v-else>—</span>
+              <span v-else-if="task.status === 'queued'">等待空位</span>
+              <span v-else-if="task.status === 'paused'">等待继续</span>
+              <span v-else-if="task.status === 'completed'">上传成功</span>
+              <span v-else>处理中…</span>
             </div>
             <div class="task__actions">
               <button v-for="action in getActions(task)" :key="action.label" type="button"
@@ -84,7 +88,7 @@
 <script setup lang="ts">
 import {computed, onMounted, ref} from 'vue'
 import {ElMessage, ElMessageBox} from 'element-plus'
-import StatusChip from '@/components/StatusChip.vue'
+
 import UploadDropzone from './components/UploadDropzone.vue'
 import ChunkGrid from './components/ChunkGrid.vue'
 import {useUploadStore, type UploadTask} from '@/store/useUploadStore.ts'
@@ -95,7 +99,7 @@ import retryIcon from '@/assets/upload/retry.svg'
 import cancelIcon from '@/assets/upload/cancel.svg'
 import expandIcon from '@/assets/upload/expand.svg'
 import collapseIcon from '@/assets/upload/collapse.svg'
-import defaultIcon from '@/assets/upload/files/file.svg'
+import {getFileIcon} from '@/utils/fileIcon'
 
 const uploadStore = useUploadStore()
 const visibleTasks = computed(() => uploadStore.visibleTasks)
@@ -154,17 +158,6 @@ const filteredTasks = computed(() => {
   )?.tasks ?? []
 })
 
-const fileIcons = import.meta.glob<string>('/src/assets/upload/files/*.svg', {
-  eager: true, import: 'default', query: '?url',
-})
-
-const getFileIcon = (name: string) => {
-  const dot = name.lastIndexOf('.')
-  if (dot <= 0) return defaultIcon
-  const ext = name.slice(dot + 1).trim().toLowerCase()
-  return fileIcons['/src/assets/upload/files/' + ext + '.svg'] ?? defaultIcon
-}
-
 const toggleExpand = (id: string) => {
   if (expandedIds.value.has(id)) expandedIds.value.delete(id)
   else expandedIds.value.add(id)
@@ -216,18 +209,28 @@ const getProgress = (task: UploadTask) => {
   return Math.min(Math.floor((uploadedBytes / task.fileSize) * 100), 100)
 }
 
-const formatFileSize = (task: UploadTask) => (task.fileSize / 1024 / 1024).toFixed(1)
+const showProgress = (task: UploadTask) =>
+    !['completed', 'hashing'].includes(task.status) &&
+    (task.status !== 'queued' || uploadStore.getUploadedBytes(task.taskId) > 0)
+
+const formatFileSize = (task: UploadTask) => {
+  const unit = task.fileSize >= 1048576 ? 1048576 : task.fileSize >= 1024 ? 1024 : 1
+  const format = (bytes: number) => (bytes / unit).toLocaleString('zh-CN', {maximumFractionDigits: 1})
+  const total = format(task.fileSize) + (unit === 1 ? ' B' : unit === 1024 ? ' KiB' : ' MiB')
+  if (!showProgress(task) || task.fileUrl) return total
+  return format(Math.min(task.fileSize, uploadStore.getUploadedBytes(task.taskId))) + ' / ' + total
+}
 
 const getStatusLabel = (task: UploadTask) => {
   switch (task.status) {
     case 'hashing':
-      return '计算 hash'
+      return '计算哈希中'
     case 'uploading':
       return '上传中'
     case 'paused':
       return '已暂停'
     case 'failed':
-      return '失败'
+      return '上传失败'
     case 'merging':
       return '合并中'
     case 'mediaPending':
@@ -236,24 +239,6 @@ const getStatusLabel = (task: UploadTask) => {
       return task.isInstant ? '秒传完成' : '上传完成'
     case "queued":
       return '排队中'
-  }
-}
-
-const getStatusType = (task: UploadTask) => {
-  if (registrationFailed(task)) return 'bad' as const
-  switch (task.status) {
-    case 'completed':
-      return 'ok' as const
-    case 'failed':
-      return 'bad' as const
-    case 'paused':
-      return 'warn' as const
-    case 'hashing':
-    case 'merging':
-    case 'mediaPending':
-      return 'brand' as const
-    default:
-      return 'info' as const
   }
 }
 
@@ -302,17 +287,17 @@ const formatSpeed = (speed: null | number) => {
   if (speed === null) return '--'
   else {
     if (speed >= 1024*1024) {
-      return (speed / 1024 / 1024).toFixed(1) + 'MiB/s'
+      return (speed / 1024 / 1024).toFixed(1) + ' MiB/s'
     } else if (speed >= 1024) {
-      return (speed / 1024).toFixed(1) + 'KiB/s'
+      return (speed / 1024).toFixed(1) + ' KiB/s'
     } else {
-      return speed.toFixed(0) + 'B/s'
+      return speed.toFixed(0) + ' B/s'
     }
   }
 }
 
 const formatRemainingTime = (seconds: number | null): string => {
-  if (seconds === null) return '--'
+  if (seconds === null) return '估算中…'
 
   const hour = Math.floor(seconds / 3600)
   const minutes = Math.floor((seconds % 3600) / 60)

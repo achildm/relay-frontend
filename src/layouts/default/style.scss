@@ -1,6 +1,6 @@
 .app-layout {
   display: grid;
-  grid-template-columns: 220px 1fr;
+  grid-template-columns: 210px minmax(0, 1fr);
   min-height: 100vh;
 
   &__main {
@@ -12,7 +12,14 @@
 
   &__content {
     flex: 1;
-    padding: 22px 24px;
+    width: min(100%, calc(1240px + 8vw));
+    margin-inline: auto;
+    padding: 34px 4vw 48px;
     overflow: auto;
   }
+}
+
+@media (max-width: 900px) {
+  .app-layout { grid-template-columns: 1fr; }
+  .app-layout__content { padding: 20px 4vw; }
 }

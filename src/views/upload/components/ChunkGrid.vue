@@ -1,20 +1,17 @@
 <template>
-  <div class="chunkgrid">
-    <div class="chunkgrid__head">
-      <span class="mono">分片进度 · {{ props.uploadeds?.length }} / {{ cells.length }} 已传 · {{ props.uploadings?.length }} 并发中 · {{ props.uploadFails?.length }} 重试</span>
+  <section class="chunks" aria-label="分片进度">
+    <div class="summary">
+      <strong>分片进度　{{ uploadeds.length }} / {{ cells.length }}</strong>
+      <span><i class="done"/>已完成 {{ uploadeds.length }}</span>
+      <span><i class="live"/>传输中 {{ uploadings.length }}</span>
+      <span v-if="uploadFails.length"><i class="fail"/>失败 {{ uploadFails.length }}</span>
+      <span><i/>待上传 {{ unuploads.length }}</span>
     </div>
-
-    <div class="chunkgrid__cells">
-      <i v-for="(item, i) in cells" :key="i" :class="item.stat" />
+    <div class="cells" aria-hidden="true">
+      <i v-for="item in cells" :key="item.chunkIndex" :class="item.stat"
+         :title="'第 ' + (item.chunkIndex + 1) + ' 片'"/>
     </div>
-
-    <div class="chunkgrid__legend">
-      <span><i class="done"></i>已传</span>
-      <span><i class="live"></i>传输中</span>
-      <span><i class="fail"></i>失败重试</span>
-      <span><i></i>排队</span>
-    </div>
-  </div>
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -41,79 +38,42 @@ const cells = computed<ChunkStat[]>(() => {
 
 </script>
 
-<style lang="scss" scoped>
-.chunkgrid {
-  margin-top: 14px;
-  padding-top: 14px;
+<style scoped lang="scss">
+.chunks {
+  background: #f7f9fa;
   border-top: 1px solid var(--line-soft);
-
-  &__head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 10px;
-
-    span {
-      font-size: 12px;
-      color: var(--muted);
-    }
-  }
-
-  &__cells {
-    display: grid;
-    grid-template-columns: repeat(28, 1fr);
-    gap: 3px;
-
-    i {
-      aspect-ratio: 1;
-      border-radius: 2px;
-      background: var(--line);
-
-      &.done {
-        background: var(--brand);
-      }
-
-      &.live {
-        background: var(--info);
-        box-shadow: 0 0 6px var(--info-bg);
-      }
-
-      &.fail {
-        background: var(--bad);
-      }
-    }
-  }
-
-  &__legend {
-    display: flex;
-    gap: 14px;
-    margin-top: 12px;
-    font-size: 11px;
-    color: var(--muted);
-    flex-wrap: wrap;
-
-    span {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    i {
-      width: 10px;
-      height: 10px;
-      border-radius: 3px;
-      background: var(--line);
-
-      &.done {
-        background: var(--brand);
-      }
-      &.live {
-        background: var(--info);
-      }
-      &.fail {
-        background: var(--bad);
-      }
-    }
-  }
+  padding: 18px 28px 22px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 14px;
+  strong { margin-right: auto; color: var(--text); font-size: 13px; }
+  span { display: flex; align-items: center; gap: 6px; }
+  i { width: 11px; height: 10px; }
+}
+.cells {
+  display: grid;
+  grid-template-columns: repeat(40, minmax(0, 1fr));
+  gap: 4px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+i {
+  height: 14px;
+  background: #dde5eb;
+  border-radius: 3px;
+  &.done { background: #009986; }
+  &.live { background: repeating-linear-gradient(45deg, #518ced 0 3px, #bad5ff 3px 6px); }
+  &.fail { background: var(--bad); }
+}
+@media (max-width: 760px) {
+  .chunks { padding: 16px; }
+  .summary strong { width: 100%; }
+  .cells { grid-template-columns: repeat(16, minmax(0, 1fr)); }
 }
 </style>

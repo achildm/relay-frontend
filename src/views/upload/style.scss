@@ -32,6 +32,7 @@
 }
 
 .task-list {
+  box-shadow: 0 2px 4px rgba(32,51,65,.02);
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -105,7 +106,7 @@
 
   &--header {
     min-height: 40px;
-    background: var(--surface-2);
+    background: #f7f9fa;
     color: var(--muted);
     font-size: 12px;
 
@@ -170,4 +171,41 @@
     &:hover { background: var(--brand-ghost); }
     &:focus-visible { outline: 2px solid #00796e; }
   }
+}
+
+.task {
+  &:last-child { overflow: hidden; border-radius: 0 0 12px 12px; }
+  &__meta b:focus { white-space: normal; overflow-wrap: anywhere; }
+  &__progress-label {
+    margin: 0;
+    strong { color: var(--brand); font-weight: 600; }
+    strong.error { color: var(--bad); }
+  }
+  &[data-status="queued"] strong { color: var(--muted); }
+  &[data-status="paused"] strong { color: var(--warn); }
+  .check { font-size: 18px; color: var(--brand); }
+  .bar { margin-top: 8px; background: #ebeff3; }
+  .bar:not(.bad):not(.warn) > i { background: var(--brand); }
+  &__transfer { font-size: 13px; }
+  &__action[aria-expanded="true"] { background: #e8f5f2; }
+}
+@media (max-width: 1080px) {
+  .task-row { column-gap: 2%; padding-inline: 16px; }
+}
+@media (max-width: 760px) {
+  .upload__title { font-size: 22px; }
+  .upload__speed-value { font-size: 14px; }
+  .task-list__tabs { gap: 14px; padding: 0 12px; min-height: 48px; }
+  .task-list__tab { height: 48px; font-size: 13px; gap: 4px; }
+  .task-list__count { padding: 1px 4px; }
+  .task-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 14px;
+    gap: 12px;
+    &--header { display: none; }
+  }
+  .task__file { grid-column: 1 / -1; }
+  .task__transfer { grid-column: 1 / -1; grid-row: 3; color: var(--muted); }
+  .task__transfer small { display: inline; margin-left: 10px; }
+  .task__action { width: 40px; }
 }

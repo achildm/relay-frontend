@@ -2,12 +2,13 @@
   &__table {
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    overflow: hidden;
+    overflow-x: auto;
     background: var(--surface);
     box-shadow: var(--shadow-sm);
   }
 
   table {
+    min-width: 850px;
     width: 100%;
     border-collapse: collapse;
     font-size: 13px;
@@ -50,23 +51,6 @@
   display: flex;
   align-items: center;
   gap: 11px;
-
-  .thumb {
-    width: 44px;
-    height: 30px;
-    border-radius: 6px;
-    flex: none;
-    display: grid;
-    place-items: center;
-    border: 1px solid var(--line);
-    background: var(--surface-2);
-
-    svg {
-      width: 16px;
-      height: 16px;
-      color: var(--muted);
-    }
-  }
 
   b {
     font-weight: 600;

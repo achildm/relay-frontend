@@ -299,3 +299,10 @@ a {
     transition: none !important;
   }
 }
+
+.app-layout {
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  .page-title { margin: 0 0 24px; font-size: 26px; line-height: 1.5; font-weight: 650; }
+  :focus-visible { outline: 3px solid #3886ce; outline-offset: 2px; }
+}

@@ -80,6 +80,7 @@
   }
 
   &__col {
+    max-width: 76px;
     width: 100%;
     border-radius: 6px 6px 0 0;
   }
@@ -114,4 +115,12 @@
   .dashboard__charts {
     grid-template-columns: 1fr;
   }
+}
+
+@media (max-width: 1120px) {
+  .dashboard__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dashboard__charts { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 480px) {
+  .dashboard__stats { grid-template-columns: 1fr; }
 }

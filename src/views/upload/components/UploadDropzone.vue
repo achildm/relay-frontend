@@ -54,11 +54,11 @@ const onDragLeave = (event: DragEvent) => {
     </div>
     <div class="upload__main">
       <div class="mono__main">
-        <h5>拖拽文件到此，或点击选择</h5>
-        <p class="mono">支持秒传 / 断点续传</p>
+        <h5>{{ isDragging ? '松开文件开始上传' : '拖拽文件到此处上传' }}</h5>
+        <p class="mono">支持多文件上传，暂停后可继续传输</p>
       </div>
       <button class="choice__file">
-        选择文件
+        <span aria-hidden="true">＋</span> 选择文件
       </button>
     </div>
     <input
@@ -77,8 +77,8 @@ const onDragLeave = (event: DragEvent) => {
   display: flex;
   align-items: center;
   gap: 22px;
-  min-height: 122px;
-  margin-bottom: 20px;
+  min-height: 116px;
+  margin-bottom: 24px;
   padding: 24px 32px;
   border: 1.5px dashed #80c8ba;
   border-radius: 12px;
@@ -157,5 +157,10 @@ const onDragLeave = (event: DragEvent) => {
       outline-offset: 3px;
     }
   }
+}
+
+@media (max-width: 660px) {
+  .dropzone { padding: 20px 12px; flex-direction: column; text-align: center; gap: 10px; }
+  .dropzone .upload__main { flex-direction: column; }
 }
 </style>

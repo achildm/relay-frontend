@@ -1,5 +1,6 @@
 <template>
   <div class="dashboard">
+    <h1 class="page-title">数据看板</h1>
     <!-- 统计卡（数据为静态占位，P4 接 mock /dashboard 接口） -->
     <div class="dashboard__stats">
       <StatCard label="总媒资" :value=overviewInfo.stats.totalMedia>
@@ -42,11 +43,11 @@
     </div>
 
     <div class="dashboard__charts">
-      <ChartCard title="上传量趋势" hint="近 9 周" class="span-wide">
+      <ChartCard title="上传量趋势" :hint="weeks.length ? '近 ' + weeks.length + ' 周' : ''" class="span-wide">
         <v-chart :option="trendOption" autoresize style="height: 220px"/>
       </ChartCard>
 
-      <ChartCard title="分类分布" hint="45 项">
+      <ChartCard title="分类分布" :hint="overviewInfo.stats.totalMedia + ' 项'">
         <v-chart :option="categoryOption" autoresize style="height: 220px"/>
       </ChartCard>
 
@@ -60,7 +61,7 @@
         </div>
       </ChartCard>
 
-      <ChartCard title="存储占用" hint="5.1 / 10 GB">
+      <ChartCard title="存储占用" :hint="storageUsedCom + ' / ' + storageQuotaCom + ' GB'">
         <div class="gauge">
           <svg viewBox="0 0 180 110" width="100%" height="120">
             <path
@@ -76,10 +77,11 @@
                 stroke="var(--brand)"
                 stroke-width="14"
                 stroke-linecap="round"
-                stroke-dasharray="112 220"
+                :stroke-dasharray="Math.min(storagePercent, 100) * 2.2 + ' 220'"
+                v-if="storagePercent > 0"
             />
-            <text x="90" y="86" text-anchor="middle" class="gauge__num">51%</text>
-            <text x="90" y="104" text-anchor="middle" class="gauge__label">5.1 / 10 GB</text>
+            <text x="90" y="86" text-anchor="middle" class="gauge__num">{{ storagePercent }}%</text>
+            <text x="90" y="104" text-anchor="middle" class="gauge__label">已用空间</text>
           </svg>
         </div>
       </ChartCard>
@@ -154,8 +156,8 @@ const storagePercent = computed(() => {
   return storageQuota === 0 ? 0 : Math.round((storageUsed / storageQuota) * 100)
 })
 
-const weeks = ref<string[]>()
-const counts = ref<number[]>()
+const weeks = ref<string[]>([])
+const counts = ref<number[]>([])
 
 onMounted(async () => {
   try {
@@ -174,8 +176,8 @@ const statusBars = computed(() => {
   const max = Math.max(published, offline, 1)
 
   return [
-    {label: '已上架', value: published, color: 'var(--ok)', height: Math.max(Math.round((published / max) * 100), 4)},
-    {label: '已下架', value: offline, color: 'var(--warn)', height: Math.max(Math.round((offline / max) * 100), 4)},
+    {label: '已上架', value: published, color: 'var(--brand)', height: Math.max(Math.round((published / max) * 100), 4)},
+    {label: '已下架', value: offline, color: '#9aadc1', height: Math.max(Math.round((offline / max) * 100), 4)},
   ]
 })
 
@@ -199,7 +201,9 @@ const trendOption = computed<EChartsOption>(() => ({
     {
       data: counts.value,
       type: 'line',
-      areaStyle: {},
+      itemStyle: { color: '#00796e' },
+      lineStyle: { width: 3 },
+      areaStyle: { color: '#d6f4ef' },
       smooth: true
     }
   ]
@@ -207,12 +211,14 @@ const trendOption = computed<EChartsOption>(() => ({
 
 const categoryOption = computed<EChartsOption>(() => ({
   tooltip: { trigger: 'item' },
-  legend: { top: '5%', left: 'center' },
+  color: ['#00796e', '#5b8fd7', '#64c4af', '#edb865', '#9899cc'],
+  legend: { type: 'scroll', bottom: 0, left: 'center', icon: 'circle' },
   series: [
     {
       name: '分类分布',
       type: 'pie',
-      radius: ['40%', '70%'],
+      center: ['50%', '43%'],
+      radius: ['49%', '72%'],
       avoidLabelOverlap: false,
       label: { show: false, position: 'center' },
       emphasis: {

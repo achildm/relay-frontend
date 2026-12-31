@@ -222,6 +222,7 @@ const handleLogout = async () => {
   color: var(--muted);
 }
 
+
 </style>
 
 <style lang="scss">
@@ -238,6 +239,7 @@ const handleLogout = async () => {
     }
   }
 }
+
 
 </style>
 
@@ -279,6 +281,25 @@ const handleLogout = async () => {
     background: #e3f5f1;
     color: #00796e;
     font-weight: 600;
+  }
+}
+
+@media (max-width: 900px) {
+  .sidebar {
+    position: static;
+    height: auto;
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    padding: 12px 4vw;
+    gap: 10px;
+    border-bottom: 1px solid var(--line);
+    &__brand { padding: 0; font-size: 22px; }
+    &__label { display: none; }
+    &__nav { order: 3; flex: 1 0 100%; flex-direction: row; display: flex; gap: 4px; }
+    .navitem { flex: 1; justify-content: center; padding: 0; font-size: 13px; gap: 4px; }
+    .dropdown__foot { margin: 0 0 0 auto; border: none; padding: 0; }
+    &__foot { padding: 0; }
   }
 }
 </style>
